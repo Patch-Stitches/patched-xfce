@@ -18,7 +18,7 @@ PACKAGES=(
 )
 
 #==[Set Directories]
-THEME_REPO="https://github.com/Patch-Stitches/patched-xfce/"
+THEME_REPO="https://github.com/Patch-Stitches/patched-xfce"
 CLONE_DIR="/tmp/theme-repo"
 
 FISH_REPO="https://github.com/Patch-Stitches/deadfish"
@@ -217,17 +217,18 @@ install_xfce_theme() {
     rm -rf "$CLONE_DIR"
     git clone --depth=1 "$THEME_REPO" "$CLONE_DIR"
 
-    echo "Copying folders to $HOME..."
-    for folder in .config .themes .icons; do
+    echo "Copying .themes and .icons to $HOME..."
+    for folder in .themes .icons; do
         if [[ -d "$CLONE_DIR/$folder" ]]; then
             echo " -> Installing $folder into $HOME/$folder..."
             mkdir -p "$HOME/$folder"
             cp -rf "$CLONE_DIR/$folder/." "$HOME/$folder/"
+        else
+            echo " -> Warning: $CLONE_DIR/$folder not found."
         fi
     done
 
     # Separate icon themes from GTK/XFWM themes inside ~/.themes
-    mkdir -p "$HOME/.icons"
     mkdir -p "$HOME/.icons"
     if [[ -d "$HOME/.themes" ]] && command -v xfconf-query &> /dev/null; then
         for dir in "$CLONE_DIR/.themes"/*/; do
@@ -283,20 +284,8 @@ install_xfce_theme() {
     fi
 }
 
-#==[6. Copy Theme .config]
-THEME_CONFIG_LOG="/tmp/theme_config.log"
-
-copy_theme_config() {
-    set -e
-    if [[ -d "$CLONE_DIR/.config" ]]; then
-        echo "Copying theme .config files to $HOME/.config..."
-        mkdir -p "$HOME/.config"
-        cp -rf "$CLONE_DIR/.config/." "$HOME/.config/"
-    fi
-}
-
-run_with_progress "Copying .config    " "$THEME_CONFIG_LOG" 0.08 \
-    copy_theme_config
+run_with_progress "Installing theme   " "$THEME_SETUP_LOG" 0.08 \
+    install_xfce_theme
 
 #==[7. Cleanup Temporary Files]
 CLEANUP_LOG="/tmp/cleanup.log"
