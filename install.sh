@@ -147,18 +147,21 @@ setup_fish_env() {
 run_with_progress "Configuring Fish shell" "$FISH_SETUP_LOG" 0.08 \
     setup_fish_env
 
-#==[2.5. Download & Install DepartureMono Nerd Font]
-echo "Installing DepartureMono Nerd Font..."
-mkdir -p "$FONT_DIR"
-curl -fsSL "$FONT_URL" -o /tmp/DepartureMono.zip
-unzip -oq /tmp/DepartureMono.zip -d "$FONT_DIR"
-rm -f /tmp/DepartureMono.zip
+#==[2.5 & 3. Download, Install & Set DepartureMono Nerd Font as Default]
+FONT_INSTALL_LOG="/tmp/font_install.log"
 
-#==[3. Set as Default Font]
-echo "Setting $FONT_NAME as default font..."
-mkdir -p "$HOME/.config/fontconfig"
+install_and_set_font() {
+    set -e
+    echo "Downloading and extracting DepartureMono Nerd Font..."
+    mkdir -p "$FONT_DIR"
+    curl -fsSL "$FONT_URL" -o /tmp/DepartureMono.zip
+    unzip -oq /tmp/DepartureMono.zip -d "$FONT_DIR"
+    rm -f /tmp/DepartureMono.zip
 
-cat <<EOF > "$HOME/.config/fontconfig/fonts.conf"
+    echo "Setting $FONT_NAME as default font..."
+    mkdir -p "$HOME/.config/fontconfig"
+
+    cat <<EOF > "$HOME/.config/fontconfig/fonts.conf"
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>
@@ -177,18 +180,22 @@ cat <<EOF > "$HOME/.config/fontconfig/fonts.conf"
 </fontconfig>
 EOF
 
-fc-cache -fv
+    fc-cache -fv
 
-if command -v gsettings &> /dev/null; then
-    gsettings set org.gnome.desktop.interface monospace-font-name "$FONT_NAME 11" || true
-    gsettings set org.gnome.desktop.interface font-name "$FONT_NAME 11" || true
-fi
+    if command -v gsettings &> /dev/null; then
+        gsettings set org.gnome.desktop.interface monospace-font-name "$FONT_NAME 11" || true
+        gsettings set org.gnome.desktop.interface font-name "$FONT_NAME 11" || true
+    fi
 
-if command -v xfconf-query &> /dev/null; then
-    xfconf-query -c xsettings -p /Gtk/FontName -s "$FONT_NAME 11" --create -t string
-    xfconf-query -c xsettings -p /Gtk/MonospaceFontName -s "$FONT_NAME 11" --create -t string
-    xfconf-query -c xfwm4 -p /general/title_font -s "$FONT_NAME Bold 11" --create -t string
-fi
+    if command -v xfconf-query &> /dev/null; then
+        xfconf-query -c xsettings -p /Gtk/FontName -s "$FONT_NAME 11" --create -t string
+        xfconf-query -c xsettings -p /Gtk/MonospaceFontName -s "$FONT_NAME 11" --create -t string
+        xfconf-query -c xfwm4 -p /general/title_font -s "$FONT_NAME Bold 11" --create -t string
+    fi
+}
+
+run_with_progress "Installing & configuring DepartureMono" "$FONT_INSTALL_LOG" 0.08 \
+    install_and_set_font
 
 #==[4. Clone Repo & Copy Dotfiles] (.themes, .config, etc.) ---
 echo "Cloning theme repository..."
