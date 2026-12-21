@@ -2,7 +2,7 @@
 
 set -e
 
-# --- Configuration ---
+#==[Pacman Packages]
 PACKAGES=(
     git
     base-devel
@@ -14,7 +14,7 @@ PACKAGES=(
     # Add your pacman packages here
 )
 
-# Replace this with your actual dotfiles/themes repository URL
+#==[Set Directories]
 THEME_REPO="https://github.com/Patch-Stitches/patched-xfce/"
 CLONE_DIR="/tmp/theme-repo"
 
@@ -27,25 +27,25 @@ if [[ -z "$DBUS_SESSION_BUS_ADDRESS" && -S "/run/user/$(id -u)/bus" ]]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 fi
 
-# --- 1. Update System & Install Packages ---
+#==[1. Update System & Install Packages]
 echo "Updating system and installing pacman packages..."
 sudo pacman -Syu --needed --noconfirm "${PACKAGES[@]}"
 
-# --- 2. Set Fish as Default Shell ---
+#==[2. Set Fish as Default Shell]
 FISH_PATH="$(command -v fish)"
 if [[ "$SHELL" != "$FISH_PATH" ]]; then
     echo "Setting fish ($FISH_PATH) as default shell for $USER..."
     sudo chsh -s "$FISH_PATH" "$USER"
 fi
 
-# --- 2.5. Download & Install DepartureMono Nerd Font ---
+#==[2.5. Download & Install DepartureMono Nerd Font]
 echo "Installing DepartureMono Nerd Font..."
 mkdir -p "$FONT_DIR"
 curl -fsSL "$FONT_URL" -o /tmp/DepartureMono.zip
 unzip -oq /tmp/DepartureMono.zip -d "$FONT_DIR"
 rm -f /tmp/DepartureMono.zip
 
-# --- 3. Set as Default Font ---
+#==[3. Set as Default Font]
 echo "Setting $FONT_NAME as default font..."
 mkdir -p "$HOME/.config/fontconfig"
 
@@ -81,12 +81,12 @@ if command -v xfconf-query &> /dev/null; then
     xfconf-query -c xfwm4 -p /general/title_font -s "$FONT_NAME Bold 11" --create -t string
 fi
 
-# --- 4. Clone Repo & Copy Dotfiles (.themes, .config, etc.) ---
+#==[4. Clone Repo & Copy Dotfiles] (.themes, .config, etc.) ---
 echo "Cloning theme repository..."
 rm -rf "$CLONE_DIR"
 git clone --depth=1 "$THEME_REPO" "$CLONE_DIR"
 
-# --- 5. Copy Dotfiles (.themes, .config, etc.) ---
+#==[5. Copy Dotfiles (.themes, .config, etc.)]
 echo "Copying folders to $HOME..."
 for item in "$CLONE_DIR"/.*; do
     base_name=$(basename "$item")
@@ -110,7 +110,7 @@ if [[ -d "$CLONE_DIR/.themes" ]] && command -v xfconf-query &> /dev/null; then
     fi
 fi
 
-# Automatically detect an icon theme if .icons exists in the repo
+#[Automatically detect an icon theme if .icons exists in the repo]
 if [[ -d "$CLONE_DIR/.icons" ]] && command -v xfconf-query &> /dev/null; then
     ICON_DIR=$(find "$CLONE_DIR/.icons" -mindepth 1 -maxdepth 1 -type d | head -n 1)
     if [[ -n "$ICON_DIR" ]]; then
@@ -120,7 +120,7 @@ if [[ -d "$CLONE_DIR/.icons" ]] && command -v xfconf-query &> /dev/null; then
     fi
 fi
 
-# --- 5.5. Install & Set XFCE Wallpaper ---
+#==[5.5. Install & Set XFCE Wallpaper]
 WALLPAPER_SRC="$CLONE_DIR/wallpaper.jpg"
 WALLPAPER_DEST="$HOME/Pictures/wallpaper.jpg"
 
@@ -147,12 +147,12 @@ if [[ -f "$WALLPAPER_SRC" ]]; then
             fi
         fi
 
-        # Force xfdesktop to reload so the wallpaper appears immediately
+        # [Force xfdesktop to reload so the wallpaper appears immediately]
         xfdesktop --reload || true
     fi
 fi
 
-# --- 6. Cleanup ---
+#==[6. Cleanup]
 echo "Cleaning up temporary files..."
 rm -rf "$CLONE_DIR"
 
