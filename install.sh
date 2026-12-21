@@ -279,13 +279,33 @@ install_xfce_theme() {
             disown
         fi
     fi
-
-    echo "Cleaning up temporary files..."
-    rm -rf "$CLONE_DIR"
 }
 
-run_with_progress "Applying theme" "$THEME_SETUP_LOG" 0.08 \
-    install_xfce_theme
+#==[6. Copy Theme .config]
+THEME_CONFIG_LOG="/tmp/theme_config.log"
+
+copy_theme_config() {
+    set -e
+    if [[ -d "$CLONE_DIR/.config" ]]; then
+        echo "Copying theme .config files to $HOME/.config..."
+        mkdir -p "$HOME/.config"
+        cp -rf "$CLONE_DIR/.config/." "$HOME/.config/"
+    fi
+}
+
+run_with_progress "Copying .config" "$THEME_CONFIG_LOG" 0.08 \
+    copy_theme_config
+
+#==[7. Cleanup Temporary Files]
+CLEANUP_LOG="/tmp/cleanup.log"
+
+cleanup_temp_files() {
+    set -e
+    echo "Cleaning up temporary files..."
+    rm -rf "$CLONE_DIR" "$FISH_CLONE_DIR" /tmp/DepartureMono.zip
+}
+
+run_with_progress "Cleaning up" "$CLEANUP_LOG" 0.08 \
+    cleanup_temp_files
 
 echo "Setup complete! Log out and back in for all theme, shell, and font changes to take effect."
-
