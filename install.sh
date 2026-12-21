@@ -51,14 +51,25 @@ PAC_PID=$!
 tput civis 2>/dev/null || true
 trap 'tput cnorm 2>/dev/null || true' EXIT
 
-bar_width=40
-# Calculate inner box width: " Installing packages: [" (23) + bar_width + "] 100% " (7)
-box_inner=$(( bar_width + 30 ))
-h_line=$(printf "%${box_inner}s" | tr ' ' '─')
+# Helper function to repeat multi-byte UTF-8 characters without 'tr'
+repeat_char() {
+    local count=$1
+    local char=$2
+    (( count <= 0 )) && return
+    local str
+    printf -v str "%${count}s" ""
+    printf "%s" "${str// /$char}"
+}
 
-# Draw top border once, then leave cursor on the middle bar line
+bar_width=40
+box_inner=$(( bar_width + 30 ))
+h_line=$(repeat_char "$box_inner" "─")
+init_space=$(repeat_char "$bar_width" "░")
+
+# Draw the complete 3-line box immediately
 printf "  ┌%s┐\n" "$h_line"
-printf "  │ Installing packages: [%${bar_width}s]   0%% │" ""
+printf "  │ Installing packages: [%s]   0%% │\n" "$init_space"
+printf "  └%s┘" "$h_line"
 
 progress=0
 while kill -0 "$PAC_PID" 2>/dev/null; do
@@ -68,23 +79,22 @@ while kill -0 "$PAC_PID" 2>/dev/null; do
 
     filled=$(( progress * bar_width / 100 ))
     empty=$(( bar_width - filled ))
-    bar=$(printf "%${filled}s" | tr ' ' '█')
-    space=$(printf "%${empty}s" | tr ' ' '░')
+    bar=$(repeat_char "$filled" "█")
+    space=$(repeat_char "$empty" "░")
 
-    printf "\r  │ Installing packages: [%s%s] %3d%% │" "$bar" "$space" "$progress"
+    # Move cursor up 1 line (\033[1A), rewrite middle line, move back down 1 line (\033[1B)
+    printf "\033[1A\r  │ Installing packages: [%s%s] %3d%% │\033[1B" "$bar" "$space" "$progress"
     sleep 0.4
 done
 
 # Check if pacman succeeded or failed
 if wait "$PAC_PID"; then
-    bar=$(printf "%${bar_width}s" | tr ' ' '█')
-    printf "\r  │ Installing packages: [%s] 100%% │\n" "$bar"
-    printf "  └%s┘\n\n" "$h_line"
+    bar=$(repeat_char "$bar_width" "█")
+    printf "\033[1A\r  │ Installing packages: [%s] 100%% │\033[1B\n\n" "$bar"
     tput cnorm 2>/dev/null || true
 else
     tput cnorm 2>/dev/null || true
-    printf "\n  └%s┘\n" "$h_line"
-    printf "\nError: pacman failed. Check %s for details:\n" "$PACMAN_LOG"
+    printf "\n\nError: pacman failed. Check %s for details:\n" "$PACMAN_LOG"
     tail -n 15 "$PACMAN_LOG"
     exit 1
 fi
