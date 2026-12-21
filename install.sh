@@ -15,8 +15,8 @@ PACKAGES=(
 )
 
 # Replace this with your actual dotfiles/themes repository URL
-THEME_REPO="https://github.com/Patch-Stitches/patched-xfce/new/main"
-CLONE_DIR="~Downloads/tmp/theme-repo"
+THEME_REPO="https://github.com/Patch-Stitches/patched-xfce/"
+CLONE_DIR="~/Downloads/tmp/theme-repo"
 
 FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/DepartureMono.zip"
 FONT_DIR="$HOME/.local/share/fonts/DepartureMono"
@@ -76,8 +76,8 @@ rm -rf "$CLONE_DIR"
 git clone --depth=1 "$THEME_REPO" "$CLONE_DIR"
 
 # --- 5.5. Install & Set Wallpaper ---
-WALLPAPER_SRC="$CLONE_DIR/wallpaper.png"
-WALLPAPER_DEST="$HOME/Pictures/wallpaper.png"
+WALLPAPER_SRC="$CLONE_DIR/wallpaper.jpg"
+WALLPAPER_DEST="$HOME/Pictures/wallpaper.jpg"
 
 if [[ -f "$WALLPAPER_SRC" ]]; then
     echo "Installing wallpaper to $WALLPAPER_DEST..."
