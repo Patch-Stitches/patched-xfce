@@ -308,8 +308,8 @@ cleanup_temp_files() {
 run_with_progress "Cleaning up        " "$CLEANUP_LOG" 0.08 \
     cleanup_temp_files
 
-    printf "  ┌─────────────────┐\n"
-    printf "  │ Setup complete! │\n"
-    printf "  └─────────────────┘\n" 
+    printf "  ┌─────────────────┐  ┌───────────────────────────────────────┐  ┌───┐\n"
+    printf "  │ Setup complete! │  │ Enjoy a lively system for dead people │  │  │\n"
+    printf "  └─────────────────┘  └───────────────────────────────────────┘  └───┘\n" 
 
     printf "\n" 
