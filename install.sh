@@ -144,7 +144,7 @@ setup_fish_env() {
     fi
 }
 
-run_with_progress "Configuring shell" "$FISH_SETUP_LOG" 0.08 \
+run_with_progress "Configuring shell  " "$FISH_SETUP_LOG" 0.08 \
     setup_fish_env
 
 ##===============================================
@@ -197,7 +197,7 @@ EOF
     fi
 }
 
-run_with_progress "Installing font" "$FONT_INSTALL_LOG" 0.08 \
+run_with_progress "Installing font    " "$FONT_INSTALL_LOG" 0.08 \
     install_and_set_font
 
 ##===============================================
@@ -293,7 +293,7 @@ copy_theme_config() {
     fi
 }
 
-run_with_progress "Copying .config" "$THEME_CONFIG_LOG" 0.08 \
+run_with_progress "Copying .config    " "$THEME_CONFIG_LOG" 0.08 \
     copy_theme_config
 
 #==[7. Cleanup Temporary Files]
@@ -305,7 +305,7 @@ cleanup_temp_files() {
     rm -rf "$CLONE_DIR" "$FISH_CLONE_DIR" /tmp/DepartureMono.zip
 }
 
-run_with_progress "Cleaning up" "$CLEANUP_LOG" 0.08 \
+run_with_progress "Cleaning up        " "$CLEANUP_LOG" 0.08 \
     cleanup_temp_files
 
     printf " ┌─────────────────┐\n"
