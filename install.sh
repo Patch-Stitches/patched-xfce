@@ -311,5 +311,3 @@ run_with_progress "Cleaning up" "$CLEANUP_LOG" 0.08 \
     printf " ┌─────────────────┐\n"
     printf " │ Setup complete! │\n"
     printf " └─────────────────┘\n" 
-
-echo "Setup complete! Log out and back in for all theme, shell, and font changes to take effect."
