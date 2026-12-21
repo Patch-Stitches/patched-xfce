@@ -197,85 +197,89 @@ EOF
 run_with_progress "Installing & configuring DepartureMono" "$FONT_INSTALL_LOG" 0.08 \
     install_and_set_font
 
-#==[4. Clone Repo & Copy Dotfiles] (.themes, .config, etc.) ---
-echo "Cloning theme repository..."
-rm -rf "$CLONE_DIR"
-git clone --depth=1 "$THEME_REPO" "$CLONE_DIR"
+#==[4, 5 & 6. Clone Theme Repo, Apply Dotfiles/Wallpaper & Cleanup]
+THEME_SETUP_LOG="/tmp/theme_setup.log"
 
-# --- 5. Copy Dotfiles (.themes, .config, etc.) ---
-echo "Copying folders to $HOME..."
-for item in "$CLONE_DIR"/.*; do
-    base_name=$(basename "$item")
-    
-    if [[ "$base_name" == "." || "$base_name" == ".." || "$base_name" == ".git" ]]; then
-        continue
-    fi
-    
-    echo " -> Installing $base_name into $HOME/"
-    cp -rf "$item" "$HOME/"
-done
+install_xfce_theme() {
+    set -e
+    echo "Cloning theme repository..."
+    rm -rf "$CLONE_DIR"
+    git clone --depth=1 "$THEME_REPO" "$CLONE_DIR"
 
-# Separate icon themes from GTK/XFWM themes inside ~/.themes
-mkdir -p "$HOME/.icons"
-if [[ -d "$HOME/.themes" ]] && command -v xfconf-query &> /dev/null; then
-    for dir in "$CLONE_DIR/.themes"/*/; do
-        [[ -d "$dir" ]] || continue
-        dir_name=$(basename "$dir")
-
-        # If folder has GTK or XFWM files, apply as desktop/window theme
-        if [[ -d "$dir/gtk-2.0" || -d "$dir/gtk-3.0" || -d "$dir/xfwm4" ]]; then
-            echo "Applying XFCE theme: $dir_name..."
-            xfconf-query -c xsettings -p /Net/ThemeName -s "$dir_name" --create -t string
-            xfconf-query -c xfwm4 -p /general/theme -s "$dir_name" --create -t string
-        # Otherwise, if it has an index.theme (or icon subfolders), move to ~/.icons and apply
-        elif [[ -f "$dir/index.theme" ]]; then
-            echo "Moving icon theme $dir_name to ~/.icons and applying..."
-            rm -rf "$HOME/.icons/$dir_name"
-            mv "$HOME/.themes/$dir_name" "$HOME/.icons/"
-            xfconf-query -c xsettings -p /Net/IconThemeName -s "$dir_name" --create -t string
+    echo "Copying folders to $HOME..."
+    for item in "$CLONE_DIR"/.*; do
+        local base_name
+        base_name=$(basename "$item")
+        
+        if [[ "$base_name" == "." || "$base_name" == ".." || "$base_name" == ".git" ]]; then
+            continue
         fi
+        
+        echo " -> Installing $base_name into $HOME/"
+        cp -rf "$item" "$HOME/"
     done
-fi
 
-# --- 5.5. Install & Set XFCE Wallpaper ---
-WALLPAPER_SRC="$CLONE_DIR/wallpaper.jpg"
-WALLPAPER_DEST="$HOME/Pictures/wallpaper.jpg"
+    # Separate icon themes from GTK/XFWM themes inside ~/.themes
+    mkdir -p "$HOME/.icons"
+    if [[ -d "$HOME/.themes" ]] && command -v xfconf-query &> /dev/null; then
+        for dir in "$CLONE_DIR/.themes"/*/; do
+            [[ -d "$dir" ]] || continue
+            local dir_name
+            dir_name=$(basename "$dir")
 
-if [[ -f "$WALLPAPER_SRC" ]]; then
-    echo "Installing wallpaper to $WALLPAPER_DEST..."
-    mkdir -p "$HOME/Pictures"
-    cp -f "$WALLPAPER_SRC" "$WALLPAPER_DEST"
-
-    if command -v xfconf-query &> /dev/null; then
-        xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-mode -s true -t bool --create
-        xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-number -s 0 -t int --create
-
-        # Detect all connected monitors directly from /sys/class/drm (no xrandr required)
-        MONITORS=("monitor0")
-        for status_file in /sys/class/drm/card*-*/status; do
-            if [[ -f "$status_file" ]] && grep -q "^connected" "$status_file"; then
-                # Extracts e.g. "Virtual-1", "HDMI-A-1", "eDP-1" -> strips "-A-" to match XFCE naming ("HDMI-1")
-                raw_name=$(basename "$(dirname "$status_file")" | sed -E 's/^card[0-9]+-//')
-                xfce_name=$(echo "$raw_name" | sed -E 's/-(A|D)-/-/')
-                MONITORS+=("monitor${xfce_name}" "monitor${raw_name}")
+            if [[ -d "$dir/gtk-2.0" || -d "$dir/gtk-3.0" || -d "$dir/xfwm4" ]]; then
+                echo "Applying XFCE theme: $dir_name..."
+                xfconf-query -c xsettings -p /Net/ThemeName -s "$dir_name" --create -t string
+                xfconf-query -c xfwm4 -p /general/theme -s "$dir_name" --create -t string
+            elif [[ -f "$dir/index.theme" ]]; then
+                echo "Moving icon theme $dir_name to ~/.icons and applying..."
+                rm -rf "$HOME/.icons/$dir_name"
+                mv "$HOME/.themes/$dir_name" "$HOME/.icons/"
+                xfconf-query -c xsettings -p /Net/IconThemeName -s "$dir_name" --create -t string
             fi
         done
-
-        # Set wallpaper and style (5 = Zoomed) on all detected monitor paths
-        for mon in "${MONITORS[@]}"; do
-            xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/workspace0/last-image" --create -t string -s "$WALLPAPER_DEST"
-            xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/workspace0/image-style" --create -t int -s 5
-        done
-
-        # Restart xfdesktop so the new wallpaper renders immediately
-        xfdesktop --quit 2>/dev/null || true
-        nohup xfdesktop >/dev/null 2>&1 &
-        disown
     fi
-fi
 
-#==[6. Cleanup]
-echo "Cleaning up temporary files..."
-rm -rf "$CLONE_DIR"
+    # Install & Set XFCE Wallpaper
+    local wallpaper_src="$CLONE_DIR/wallpaper.jpg"
+    local wallpaper_dest="$HOME/Pictures/wallpaper.jpg"
 
-echo "Setup complete! Log out and back in for all theme, shell, and font changes to take effect"
+    if [[ -f "$wallpaper_src" ]]; then
+        echo "Installing wallpaper to $wallpaper_dest..."
+        mkdir -p "$HOME/Pictures"
+        cp -f "$wallpaper_src" "$wallpaper_dest"
+
+        if command -v xfconf-query &> /dev/null; then
+            xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-mode -s true -t bool --create
+            xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-number -s 0 -t int --create
+
+            local monitors=("monitor0")
+            for status_file in /sys/class/drm/card*-*/status; do
+                if [[ -f "$status_file" ]] && grep -q "^connected" "$status_file"; then
+                    local raw_name xfce_name
+                    raw_name=$(basename "$(dirname "$status_file")" | sed -E 's/^card[0-9]+-//')
+                    xfce_name=$(echo "$raw_name" | sed -E 's/-(A|D)-/-/')
+                    monitors+=("monitor${xfce_name}" "monitor${raw_name}")
+                fi
+            done
+
+            for mon in "${monitors[@]}"; do
+                xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/workspace0/last-image" --create -t string -s "$wallpaper_dest"
+                xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/workspace0/image-style" --create -t int -s 5
+            done
+
+            xfdesktop --quit 2>/dev/null || true
+            nohup xfdesktop >/dev/null 2>&1 &
+            disown
+        fi
+    fi
+
+    echo "Cleaning up temporary files..."
+    rm -rf "$CLONE_DIR"
+}
+
+run_with_progress "Applying XFCE theme" "$THEME_SETUP_LOG" 0.08 \
+    install_xfce_theme
+
+echo "Setup complete! Log out and back in for all theme, shell, and font changes to take effect."
+
