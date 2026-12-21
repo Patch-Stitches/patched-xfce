@@ -4,14 +4,17 @@ set -e
 
 #==[Pacman Packages]
 PACKAGES=(
+#===[Needed]
     git
     base-devel
     neovim
     fish
     unzip
     curl
+    firefox
     fontconfig
-    # Add your pacman packages here
+#===[Utitilies]
+    
 )
 
 #==[Set Directories]
@@ -64,7 +67,7 @@ run_with_progress() {
 
     # Draw the complete 3-line box immediately
     printf "  ┌%s┐\n" "$h_line"
-    printf "  │ %s: [%s]   0%% │\n" "$label" "$init_space"
+    printf "  │ %s: │%s│   0%% │\n" "$label" "$init_space"
     printf "  └%s┘" "$h_line"
 
     local progress=0
@@ -100,8 +103,10 @@ run_with_progress() {
 # Restore cursor on unexpected exit
 trap 'tput cnorm 2>/dev/null || true' EXIT
 
+#==[End] [Reusable Progress Bar Helper] 
+
 #==[1. Update System & Install Packages]
-ASCII_ART="$HOME/ascii.txt" # Change this to your ASCII art file path
+ASCII_ART="$HOME/.config/fish/ascii/face.txt" # Change this to your ASCII art file path
 PACMAN_LOG="/tmp/pacman_install.log"
 
 # Prompt for sudo password upfront before clearing the screen
@@ -308,8 +313,8 @@ cleanup_temp_files() {
 run_with_progress "Cleaning up        " "$CLEANUP_LOG" 0.08 \
     cleanup_temp_files
 
-    printf "  ┌─────────────────┐  ┌───────────────────────────────────────┐  ┌───┐\n"
-    printf "  │ Setup complete! │  │ Enjoy a lively system for dead people │  │  │\n"
-    printf "  └─────────────────┘  └───────────────────────────────────────┘  └───┘\n" 
+    printf "  ┌─────────────────┐   ┌───────────────────────────────────────┐   ┌───┐\n"
+    printf "  │ Setup complete! │   │ Enjoy a lively system for dead people │   │  │\n"
+    printf "  └─────────────────┘   └───────────────────────────────────────┘   └───┘\n" 
 
     printf "\n" 
