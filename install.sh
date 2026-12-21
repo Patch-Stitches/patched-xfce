@@ -75,6 +75,34 @@ echo "Cloning theme repository..."
 rm -rf "$CLONE_DIR"
 git clone --depth=1 "$THEME_REPO" "$CLONE_DIR"
 
+# --- 5.5. Install & Set Wallpaper ---
+WALLPAPER_SRC="$CLONE_DIR/wallpaper.png"
+WALLPAPER_DEST="$HOME/Pictures/wallpaper.png"
+
+if [[ -f "$WALLPAPER_SRC" ]]; then
+    echo "Installing wallpaper to $WALLPAPER_DEST..."
+    mkdir -p "$HOME/Pictures"
+    cp -f "$WALLPAPER_SRC" "$WALLPAPER_DEST"
+
+    # GNOME / Budgie / Unity
+    if command -v gsettings &> /dev/null && [[ "$XDG_CURRENT_DESKTOP" == *"GNOME"* ]]; then
+        gsettings set org.gnome.desktop.background picture-uri "file://$WALLPAPER_DEST"
+        gsettings set org.gnome.desktop.background picture-uri-dark "file://$WALLPAPER_DEST"
+    # Cinnamon
+    elif command -v gsettings &> /dev/null && [[ "$XDG_CURRENT_DESKTOP" == *"Cinnamon"* ]]; then
+        gsettings set org.cinnamon.desktop.background picture-uri "file://$WALLPAPER_DEST"
+    # KDE Plasma 5 & 6
+    elif command -v plasma-apply-wallpaperimage &> /dev/null; then
+        plasma-apply-wallpaperimage "$WALLPAPER_DEST"
+    # XFCE
+    elif command -v xfconf-query &> /dev/null && [[ "$XDG_CURRENT_DESKTOP" == *"XFCE"* ]]; then
+        xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -s "$WALLPAPER_DEST" || true
+    # Window Managers (i3, bspwm, dwm, Openbox) using feh
+    elif command -v feh &> /dev/null; then
+        feh --bg-fill "$WALLPAPER_DEST" || true
+    fi
+fi
+
 echo "Copying folders to $HOME..."
 # Loop through hidden folders in the repo (like .themes, .config, .icons)
 for item in "$CLONE_DIR"/.*; do
