@@ -28,7 +28,7 @@ if [[ -z "$DBUS_SESSION_BUS_ADDRESS" && -S "/run/user/$(id -u)/bus" ]]; then
 fi
 
 # --- 1. Update System & Install Packages ---
-ASCII_ART="$HOME/.config/fish/ascii/face.txt" # Change this to your ASCII art file path
+ASCII_ART="$HOME/ascii.txt" # Change this to your ASCII art file path
 PACMAN_LOG="/tmp/pacman_install.log"
 
 # Prompt for sudo password upfront before clearing the screen
@@ -51,32 +51,40 @@ PAC_PID=$!
 tput civis 2>/dev/null || true
 trap 'tput cnorm 2>/dev/null || true' EXIT
 
-# Animate progress bar at the bottom while pacman runs
-progress=0
 bar_width=40
+# Calculate inner box width: " Installing packages: [" (23) + bar_width + "] 100% " (7)
+box_inner=$(( bar_width + 30 ))
+h_line=$(printf "%${box_inner}s" | tr ' ' '─')
+
+# Draw top border once, then leave cursor on the middle bar line
+printf "  ┌%s┐\n" "$h_line"
+printf "  │ Installing packages: [%${bar_width}s]   0%% │" ""
+
+progress=0
 while kill -0 "$PAC_PID" 2>/dev/null; do
-    # Smoothly approach 95% while waiting for pacman to finish
     if (( progress < 95 )); then
         (( progress += 1 ))
     fi
 
     filled=$(( progress * bar_width / 100 ))
     empty=$(( bar_width - filled ))
-    bar=$(printf "%${filled}s" | tr ' ' '#')
-    space=$(printf "%${empty}s" | tr ' ' '-')
+    bar=$(printf "%${filled}s" | tr ' ' '█')
+    space=$(printf "%${empty}s" | tr ' ' '░')
 
-    printf "\r  Installing packages: [%s%s] %3d%%" "$bar" "$space" "$progress"
+    printf "\r  │ Installing packages: [%s%s] %3d%% │" "$bar" "$space" "$progress"
     sleep 0.4
 done
 
 # Check if pacman succeeded or failed
 if wait "$PAC_PID"; then
-    bar=$(printf "%${bar_width}s" | tr ' ' '#')
-    printf "\r  Installing packages: [%s] 100%%\n\n" "$bar"
+    bar=$(printf "%${bar_width}s" | tr ' ' '█')
+    printf "\r  │ Installing packages: [%s] 100%% │\n" "$bar"
+    printf "  └%s┘\n\n" "$h_line"
     tput cnorm 2>/dev/null || true
 else
     tput cnorm 2>/dev/null || true
-    printf "\n\nError: pacman failed. Check %s for details:\n" "$PACMAN_LOG"
+    printf "\n  └%s┘\n" "$h_line"
+    printf "\nError: pacman failed. Check %s for details:\n" "$PACMAN_LOG"
     tail -n 15 "$PACMAN_LOG"
     exit 1
 fi
