@@ -100,7 +100,7 @@ run_with_progress() {
 # Restore cursor on unexpected exit
 trap 'tput cnorm 2>/dev/null || true' EXIT
 
-# --- 1. Update System & Install Packages ---
+#==[1. Update System & Install Packages]
 ASCII_ART="$HOME/ascii.txt" # Change this to your ASCII art file path
 PACMAN_LOG="/tmp/pacman_install.log"
 
@@ -144,10 +144,13 @@ setup_fish_env() {
     fi
 }
 
-run_with_progress "Configuring Fish shell" "$FISH_SETUP_LOG" 0.08 \
+run_with_progress "Configuring shell" "$FISH_SETUP_LOG" 0.08 \
     setup_fish_env
 
-#==[2.5 & 3. Download, Install & Set DepartureMono Nerd Font as Default]
+##===============================================
+##===============================================
+
+#==[3. Download, Install & Set DepartureMono Nerd Font as Default]
 FONT_INSTALL_LOG="/tmp/font_install.log"
 
 install_and_set_font() {
@@ -194,8 +197,11 @@ EOF
     fi
 }
 
-run_with_progress "Installing & configuring DepartureMono" "$FONT_INSTALL_LOG" 0.08 \
+run_with_progress "Installing font" "$FONT_INSTALL_LOG" 0.08 \
     install_and_set_font
+
+##===============================================
+##===============================================
 
 #==[4, 5 & 6. Clone Theme Repo, Apply Dotfiles/Wallpaper & Cleanup]
 THEME_SETUP_LOG="/tmp/theme_setup.log"
@@ -278,7 +284,7 @@ install_xfce_theme() {
     rm -rf "$CLONE_DIR"
 }
 
-run_with_progress "Applying XFCE theme" "$THEME_SETUP_LOG" 0.08 \
+run_with_progress "Applying theme" "$THEME_SETUP_LOG" 0.08 \
     install_xfce_theme
 
 echo "Setup complete! Log out and back in for all theme, shell, and font changes to take effect."
