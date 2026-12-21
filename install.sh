@@ -86,7 +86,7 @@ echo "Cloning theme repository..."
 rm -rf "$CLONE_DIR"
 git clone --depth=1 "$THEME_REPO" "$CLONE_DIR"
 
-#==[5. Copy Dotfiles (.themes, .config, etc.)]
+# --- 5. Copy Dotfiles (.themes, .config, etc.) ---
 echo "Copying folders to $HOME..."
 for item in "$CLONE_DIR"/.*; do
     base_name=$(basename "$item")
@@ -99,28 +99,29 @@ for item in "$CLONE_DIR"/.*; do
     cp -rf "$item" "$HOME/"
 done
 
-# Automatically detect the theme folder inside $CLONE_DIR/.themes and apply it
-if [[ -d "$CLONE_DIR/.themes" ]] && command -v xfconf-query &> /dev/null; then
-    THEME_DIR=$(find "$CLONE_DIR/.themes" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-    if [[ -n "$THEME_DIR" ]]; then
-        THEME_NAME=$(basename "$THEME_DIR")
-        echo "Applying XFCE theme: $THEME_NAME..."
-        xfconf-query -c xsettings -p /Net/ThemeName -s "$THEME_NAME" --create -t string
-        xfconf-query -c xfwm4 -p /general/theme -s "$THEME_NAME" --create -t string
-    fi
+# Separate icon themes from GTK/XFWM themes inside ~/.themes
+mkdir -p "$HOME/.icons"
+if [[ -d "$HOME/.themes" ]] && command -v xfconf-query &> /dev/null; then
+    for dir in "$CLONE_DIR/.themes"/*/; do
+        [[ -d "$dir" ]] || continue
+        dir_name=$(basename "$dir")
+
+        # If folder has GTK or XFWM files, apply as desktop/window theme
+        if [[ -d "$dir/gtk-2.0" || -d "$dir/gtk-3.0" || -d "$dir/xfwm4" ]]; then
+            echo "Applying XFCE theme: $dir_name..."
+            xfconf-query -c xsettings -p /Net/ThemeName -s "$dir_name" --create -t string
+            xfconf-query -c xfwm4 -p /general/theme -s "$dir_name" --create -t string
+        # Otherwise, if it has an index.theme (or icon subfolders), move to ~/.icons and apply
+        elif [[ -f "$dir/index.theme" ]]; then
+            echo "Moving icon theme $dir_name to ~/.icons and applying..."
+            rm -rf "$HOME/.icons/$dir_name"
+            mv "$HOME/.themes/$dir_name" "$HOME/.icons/"
+            xfconf-query -c xsettings -p /Net/IconThemeName -s "$dir_name" --create -t string
+        fi
+    done
 fi
 
-#[Automatically detect an icon theme if .icons exists in the repo]
-if [[ -d "$CLONE_DIR/.icons" ]] && command -v xfconf-query &> /dev/null; then
-    ICON_DIR=$(find "$CLONE_DIR/.icons" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-    if [[ -n "$ICON_DIR" ]]; then
-        ICON_NAME=$(basename "$ICON_DIR")
-        echo "Applying XFCE icon theme: $ICON_NAME..."
-        xfconf-query -c xsettings -p /Net/IconThemeName -s "$ICON_NAME" --create -t string
-    fi
-fi
-
-#==[5.5. Install & Set XFCE Wallpaper]
+# --- 5.5. Install & Set XFCE Wallpaper ---
 WALLPAPER_SRC="$CLONE_DIR/wallpaper.jpg"
 WALLPAPER_DEST="$HOME/Pictures/wallpaper.jpg"
 
@@ -130,24 +131,30 @@ if [[ -f "$WALLPAPER_SRC" ]]; then
     cp -f "$WALLPAPER_SRC" "$WALLPAPER_DEST"
 
     if command -v xfconf-query &> /dev/null; then
-        # Update all existing monitor/workspace wallpaper properties and set image-style to Zoomed (5)
+        # Fix XFCE 4.20 single-workspace-number bug if unset (-1)
+        xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-number -s 0 -t int --create
+
+        # 1. Update every existing last-image property across all monitors/workspaces
         PROPS=$(xfconf-query -c xfce4-desktop -l | grep "last-image$" || true)
-        if [[ -n "$PROPS" ]]; then
-            for prop in $PROPS; do
-                xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER_DEST"
-                style_prop="${prop/last-image/image-style}"
-                xfconf-query -c xfce4-desktop -p "$style_prop" -s 5 --create -t int
-            done
-        elif command -v xrandr &> /dev/null; then
-            # Fallback for fresh XFCE installs: detect primary monitor and create properties
-            MONITOR=$(xrandr --query | grep " connected" | awk '{print $1}' | head -n 1)
-            if [[ -n "$MONITOR" ]]; then
-                xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${MONITOR}/workspace0/last-image" --create -t string -s "$WALLPAPER_DEST"
-                xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${MONITOR}/workspace0/image-style" --create -t int -s 5
-            fi
+        for prop in $PROPS; do
+            xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER_DEST"
+            style_prop="${prop/last-image/image-style}"
+            xfconf-query -c xfce4-desktop -p "$style_prop" -s 5 --create -t int
+        done
+
+        # 2. Explicitly set both monitor0 and the active xrandr monitor name
+        MONITORS=("monitor0")
+        if command -v xrandr &> /dev/null; then
+            XRANDR_MON=$(xrandr --query | grep " connected" | awk '{print $1}' | head -n 1)
+            [[ -n "$XRANDR_MON" ]] && MONITORS+=("monitor${XRANDR_MON}")
         fi
 
-        # [Force xfdesktop to reload so the wallpaper appears immediately]
+        for mon in "${MONITORS[@]}"; do
+            xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/workspace0/last-image" --create -t string -s "$WALLPAPER_DEST"
+            xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/workspace0/image-style" --create -t int -s 5
+        done
+
+        # Reload desktop to apply immediately
         xfdesktop --reload || true
     fi
 fi
