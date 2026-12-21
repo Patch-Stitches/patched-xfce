@@ -27,9 +27,62 @@ if [[ -z "$DBUS_SESSION_BUS_ADDRESS" && -S "/run/user/$(id -u)/bus" ]]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 fi
 
-#==[1. Update System & Install Packages]
-echo "Updating system and installing pacman packages..."
-sudo pacman -Syu --needed --noconfirm "${PACKAGES[@]}"
+# --- 1. Update System & Install Packages ---
+ASCII_ART="$HOME/.config/fish/ascii/face.txt" # Change this to your ASCII art file path
+PACMAN_LOG="/tmp/pacman_install.log"
+
+# Prompt for sudo password upfront before clearing the screen
+sudo -v
+
+# Keep sudo alive in the background until the script finishes
+while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
+
+clear
+if [[ -f "$ASCII_ART" ]]; then
+    cat "$ASCII_ART"
+    echo ""
+fi
+
+# Run pacman silently in the background and log output in case of errors
+sudo pacman -Syu --needed --noconfirm "${PACKAGES[@]}" > "$PACMAN_LOG" 2>&1 &
+PAC_PID=$!
+
+# Hide terminal cursor for a cleaner progress bar
+tput civis 2>/dev/null || true
+trap 'tput cnorm 2>/dev/null || true' EXIT
+
+# Animate progress bar at the bottom while pacman runs
+progress=0
+bar_width=40
+while kill -0 "$PAC_PID" 2>/dev/null; do
+    # Smoothly approach 95% while waiting for pacman to finish
+    if (( progress < 95 )); then
+        (( progress += 1 ))
+    fi
+
+    filled=$(( progress * bar_width / 100 ))
+    empty=$(( bar_width - filled ))
+    bar=$(printf "%${filled}s" | tr ' ' '#')
+    space=$(printf "%${empty}s" | tr ' ' '-')
+
+    printf "\r  Installing packages: [%s%s] %3d%%" "$bar" "$space" "$progress"
+    sleep 0.4
+done
+
+# Check if pacman succeeded or failed
+if wait "$PAC_PID"; then
+    bar=$(printf "%${bar_width}s" | tr ' ' '#')
+    printf "\r  Installing packages: [%s] 100%%\n\n" "$bar"
+    tput cnorm 2>/dev/null || true
+else
+    tput cnorm 2>/dev/null || true
+    printf "\n\nError: pacman failed. Check %s for details:\n" "$PACMAN_LOG"
+    tail -n 15 "$PACMAN_LOG"
+    exit 1
+fi
+
+##===============================================
+##===============================================
 
 #==[2. Set Fish as Default Shell]
 FISH_PATH="$(command -v fish)"
