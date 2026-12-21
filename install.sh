@@ -131,31 +131,30 @@ if [[ -f "$WALLPAPER_SRC" ]]; then
     cp -f "$WALLPAPER_SRC" "$WALLPAPER_DEST"
 
     if command -v xfconf-query &> /dev/null; then
-        # Fix XFCE 4.20 single-workspace-number bug if unset (-1)
+        xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-mode -s true -t bool --create
         xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-number -s 0 -t int --create
 
-        # 1. Update every existing last-image property across all monitors/workspaces
-        PROPS=$(xfconf-query -c xfce4-desktop -l | grep "last-image$" || true)
-        for prop in $PROPS; do
-            xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER_DEST"
-            style_prop="${prop/last-image/image-style}"
-            xfconf-query -c xfce4-desktop -p "$style_prop" -s 5 --create -t int
+        # Detect all connected monitors directly from /sys/class/drm (no xrandr required)
+        MONITORS=("monitor0")
+        for status_file in /sys/class/drm/card*-*/status; do
+            if [[ -f "$status_file" ]] && grep -q "^connected" "$status_file"; then
+                # Extracts e.g. "Virtual-1", "HDMI-A-1", "eDP-1" -> strips "-A-" to match XFCE naming ("HDMI-1")
+                raw_name=$(basename "$(dirname "$status_file")" | sed -E 's/^card[0-9]+-//')
+                xfce_name=$(echo "$raw_name" | sed -E 's/-(A|D)-/-/')
+                MONITORS+=("monitor${xfce_name}" "monitor${raw_name}")
+            fi
         done
 
-        # 2. Explicitly set both monitor0 and the active xrandr monitor name
-        MONITORS=("monitor0")
-        if command -v xrandr &> /dev/null; then
-            XRANDR_MON=$(xrandr --query | grep " connected" | awk '{print $1}' | head -n 1)
-            [[ -n "$XRANDR_MON" ]] && MONITORS+=("monitor${XRANDR_MON}")
-        fi
-
+        # Set wallpaper and style (5 = Zoomed) on all detected monitor paths
         for mon in "${MONITORS[@]}"; do
             xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/workspace0/last-image" --create -t string -s "$WALLPAPER_DEST"
             xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/workspace0/image-style" --create -t int -s 5
         done
 
-        # Reload desktop to apply immediately
-        xfdesktop --reload || true
+        # Restart xfdesktop so the new wallpaper renders immediately
+        xfdesktop --quit 2>/dev/null || true
+        nohup xfdesktop >/dev/null 2>&1 &
+        disown
     fi
 fi
 
