@@ -83,14 +83,14 @@ run_with_progress() {
         bar=$(repeat_char "$filled" "█")
         space=$(repeat_char "$empty" "░")
 
-        printf "\033[1A\r  │ %s: [%s%s] %3d%% │\033[1B" "$label" "$bar" "$space" "$progress"
+        printf "\033[1A\r  │ %s: │%s%s│ %3d%% │\033[1B" "$label" "$bar" "$space" "$progress"
         sleep "$interval"
     done
 
     if wait "$cmd_pid"; then
         local bar
         bar=$(repeat_char "$bar_width" "█")
-        printf "\033[1A\r  │ %s: [%s] 100%% │\033[1B\n\n" "$label" "$bar"
+        printf "\033[1A\r  │ %s: │%s│ 100%% │\033[1B\n\n" "$label" "$bar"
         tput cnorm 2>/dev/null || true
     else
         tput cnorm 2>/dev/null || true
