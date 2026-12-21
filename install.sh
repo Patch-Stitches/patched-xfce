@@ -218,19 +218,16 @@ install_xfce_theme() {
     git clone --depth=1 "$THEME_REPO" "$CLONE_DIR"
 
     echo "Copying folders to $HOME..."
-    for item in "$CLONE_DIR"/.*; do
-        local base_name
-        base_name=$(basename "$item")
-        
-        if [[ "$base_name" == "." || "$base_name" == ".." || "$base_name" == ".git" ]]; then
-            continue
+    for folder in .config .themes .icons; do
+        if [[ -d "$CLONE_DIR/$folder" ]]; then
+            echo " -> Installing $folder into $HOME/$folder..."
+            mkdir -p "$HOME/$folder"
+            cp -rf "$CLONE_DIR/$folder/." "$HOME/$folder/"
         fi
-        
-        echo " -> Installing $base_name into $HOME/"
-        cp -rf "$item" "$HOME/"
     done
 
     # Separate icon themes from GTK/XFWM themes inside ~/.themes
+    mkdir -p "$HOME/.icons"
     mkdir -p "$HOME/.icons"
     if [[ -d "$HOME/.themes" ]] && command -v xfconf-query &> /dev/null; then
         for dir in "$CLONE_DIR/.themes"/*/; do
