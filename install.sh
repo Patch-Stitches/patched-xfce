@@ -18,7 +18,7 @@ PACKAGES=(
 THEME_REPO="https://github.com/Patch-Stitches/patched-xfce/"
 CLONE_DIR="/tmp/theme-repo"
 
-FISH_REPO="https://github.com"
+FISH_REPO="https://github.com/Patch-Stitches/deadfish"
 FISH_CLONE_DIR="/tmp/deadfish-repo"
 
 FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/DepartureMono.zip"
