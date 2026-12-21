@@ -18,6 +18,9 @@ PACKAGES=(
 THEME_REPO="https://github.com/Patch-Stitches/patched-xfce/"
 CLONE_DIR="/tmp/theme-repo"
 
+FISH_REPO="https://github.com"
+FISH_CLONE_DIR="/tmp/deadfish-repo"
+
 FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/DepartureMono.zip"
 FONT_DIR="$HOME/.local/share/fonts/DepartureMono"
 FONT_NAME="DepartureMono Nerd Font"
@@ -26,6 +29,76 @@ FONT_NAME="DepartureMono Nerd Font"
 if [[ -z "$DBUS_SESSION_BUS_ADDRESS" && -S "/run/user/$(id -u)/bus" ]]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 fi
+
+#==[Reusable Progress Bar Helper]
+repeat_char() {
+    local count=$1
+    local char=$2
+    (( count <= 0 )) && return
+    local str
+    printf -v str "%${count}s" ""
+    printf "%s" "${str// /$char}"
+}
+
+# Usage: run_with_progress "Label text" "log_file" "sleep_interval" command [args...]
+run_with_progress() {
+    local label="$1"
+    local log_file="$2"
+    local interval="$3"
+    shift 3
+
+    # Run the target command silently in the background
+    "$@" > "$log_file" 2>&1 &
+    local cmd_pid=$!
+
+    tput civis 2>/dev/null || true
+
+    local bar_width=40
+    local label_len=${#label}
+    # Dynamically size box width to fit label + bar + percentage + padding
+    local box_inner=$(( label_len + bar_width + 11 ))
+    local h_line
+    local init_space
+    h_line=$(repeat_char "$box_inner" "─")
+    init_space=$(repeat_char "$bar_width" "░")
+
+    # Draw the complete 3-line box immediately
+    printf "  ┌%s┐\n" "$h_line"
+    printf "  │ %s: [%s]   0%% │\n" "$label" "$init_space"
+    printf "  └%s┘" "$h_line"
+
+    local progress=0
+    while kill -0 "$cmd_pid" 2>/dev/null; do
+        if (( progress < 95 )); then
+            (( progress += 1 ))
+        fi
+
+        local filled=$(( progress * bar_width / 100 ))
+        local empty=$(( bar_width - filled ))
+        local bar
+        local space
+        bar=$(repeat_char "$filled" "█")
+        space=$(repeat_char "$empty" "░")
+
+        printf "\033[1A\r  │ %s: [%s%s] %3d%% │\033[1B" "$label" "$bar" "$space" "$progress"
+        sleep "$interval"
+    done
+
+    if wait "$cmd_pid"; then
+        local bar
+        bar=$(repeat_char "$bar_width" "█")
+        printf "\033[1A\r  │ %s: [%s] 100%% │\033[1B\n\n" "$label" "$bar"
+        tput cnorm 2>/dev/null || true
+    else
+        tput cnorm 2>/dev/null || true
+        printf "\n\nError: '%s' failed. Check %s for details:\n" "$label" "$log_file"
+        tail -n 15 "$log_file"
+        exit 1
+    fi
+}
+
+# Restore cursor on unexpected exit
+trap 'tput cnorm 2>/dev/null || true' EXIT
 
 # --- 1. Update System & Install Packages ---
 ASCII_ART="$HOME/ascii.txt" # Change this to your ASCII art file path
@@ -43,71 +116,36 @@ if [[ -f "$ASCII_ART" ]]; then
     echo ""
 fi
 
-# Run pacman silently in the background and log output in case of errors
-sudo pacman -Syu --needed --noconfirm "${PACKAGES[@]}" > "$PACMAN_LOG" 2>&1 &
-PAC_PID=$!
+run_with_progress "Installing packages" "$PACMAN_LOG" 0.4 \
+    sudo pacman -Syu --needed --noconfirm "${PACKAGES[@]}"
 
-# Hide terminal cursor for a cleaner progress bar
-tput civis 2>/dev/null || true
-trap 'tput cnorm 2>/dev/null || true' EXIT
+##===============================================
+##===============================================
 
-# Helper function to repeat multi-byte UTF-8 characters without 'tr'
-repeat_char() {
-    local count=$1
-    local char=$2
-    (( count <= 0 )) && return
-    local str
-    printf -v str "%${count}s" ""
-    printf "%s" "${str// /$char}"
+#==[2. Clone Deadfish Config & Set Fish as Default Shell]
+FISH_SETUP_LOG="/tmp/fish_setup.log"
+
+setup_fish_env() {
+    set -e
+    echo "Cloning deadfish repository..."
+    rm -rf "$FISH_CLONE_DIR"
+    git clone --depth=1 "$FISH_REPO" "$FISH_CLONE_DIR"
+
+    echo "Copying .config files to $HOME/.config..."
+    mkdir -p "$HOME/.config"
+    cp -rf "$FISH_CLONE_DIR/.config/." "$HOME/.config/"
+    rm -rf "$FISH_CLONE_DIR"
+
+    local fish_path
+    fish_path="$(command -v fish)"
+    if [[ -n "$fish_path" && "$SHELL" != "$fish_path" ]]; then
+        echo "Setting fish ($fish_path) as default shell for $USER..."
+        sudo chsh -s "$fish_path" "$USER"
+    fi
 }
 
-bar_width=40
-box_inner=$(( bar_width + 30 ))
-h_line=$(repeat_char "$box_inner" "─")
-init_space=$(repeat_char "$bar_width" "░")
-
-# Draw the complete 3-line box immediately
-printf "  ┌%s┐\n" "$h_line"
-printf "  │ Installing packages: [%s]   0%% │\n" "$init_space"
-printf "  └%s┘" "$h_line"
-
-progress=0
-while kill -0 "$PAC_PID" 2>/dev/null; do
-    if (( progress < 95 )); then
-        (( progress += 1 ))
-    fi
-
-    filled=$(( progress * bar_width / 100 ))
-    empty=$(( bar_width - filled ))
-    bar=$(repeat_char "$filled" "█")
-    space=$(repeat_char "$empty" "░")
-
-    # Move cursor up 1 line (\033[1A), rewrite middle line, move back down 1 line (\033[1B)
-    printf "\033[1A\r  │ Installing packages: [%s%s] %3d%% │\033[1B" "$bar" "$space" "$progress"
-    sleep 0.4
-done
-
-# Check if pacman succeeded or failed
-if wait "$PAC_PID"; then
-    bar=$(repeat_char "$bar_width" "█")
-    printf "\033[1A\r  │ Installing packages: [%s] 100%% │\033[1B\n\n" "$bar"
-    tput cnorm 2>/dev/null || true
-else
-    tput cnorm 2>/dev/null || true
-    printf "\n\nError: pacman failed. Check %s for details:\n" "$PACMAN_LOG"
-    tail -n 15 "$PACMAN_LOG"
-    exit 1
-fi
-
-##===============================================
-##===============================================
-
-#==[2. Set Fish as Default Shell]
-FISH_PATH="$(command -v fish)"
-if [[ "$SHELL" != "$FISH_PATH" ]]; then
-    echo "Setting fish ($FISH_PATH) as default shell for $USER..."
-    sudo chsh -s "$FISH_PATH" "$USER"
-fi
+run_with_progress "Configuring Fish shell" "$FISH_SETUP_LOG" 0.08 \
+    setup_fish_env
 
 #==[2.5. Download & Install DepartureMono Nerd Font]
 echo "Installing DepartureMono Nerd Font..."
