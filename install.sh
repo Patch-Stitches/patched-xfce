@@ -22,6 +22,11 @@ FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/Depar
 FONT_DIR="$HOME/.local/share/fonts/DepartureMono"
 FONT_NAME="DepartureMono Nerd Font"
 
+# Ensure D-Bus session is available for xfconf-query (in case run over SSH/TTY)
+if [[ -z "$DBUS_SESSION_BUS_ADDRESS" && -S "/run/user/$(id -u)/bus" ]]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+fi
+
 # --- 1. Update System & Install Packages ---
 echo "Updating system and installing pacman packages..."
 sudo pacman -Syu --needed --noconfirm "${PACKAGES[@]}"
@@ -33,7 +38,7 @@ if [[ "$SHELL" != "$FISH_PATH" ]]; then
     sudo chsh -s "$FISH_PATH" "$USER"
 fi
 
-# --- 2. Download & Install DepartureMono Nerd Font ---
+# --- 2.5. Download & Install DepartureMono Nerd Font ---
 echo "Installing DepartureMono Nerd Font..."
 mkdir -p "$FONT_DIR"
 curl -fsSL "$FONT_URL" -o /tmp/DepartureMono.zip
@@ -70,6 +75,12 @@ if command -v gsettings &> /dev/null; then
     gsettings set org.gnome.desktop.interface font-name "$FONT_NAME 11" || true
 fi
 
+if command -v xfconf-query &> /dev/null; then
+    xfconf-query -c xsettings -p /Gtk/FontName -s "$FONT_NAME 11" --create -t string
+    xfconf-query -c xsettings -p /Gtk/MonospaceFontName -s "$FONT_NAME 11" --create -t string
+    xfconf-query -c xfwm4 -p /general/title_font -s "$FONT_NAME Bold 11" --create -t string
+fi
+
 # --- 4. Clone Repo & Copy Dotfiles (.themes, .config, etc.) ---
 echo "Cloning theme repository..."
 rm -rf "$CLONE_DIR"
@@ -88,6 +99,27 @@ for item in "$CLONE_DIR"/.*; do
     cp -rf "$item" "$HOME/"
 done
 
+# Automatically detect the theme folder inside $CLONE_DIR/.themes and apply it
+if [[ -d "$CLONE_DIR/.themes" ]] && command -v xfconf-query &> /dev/null; then
+    THEME_DIR=$(find "$CLONE_DIR/.themes" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    if [[ -n "$THEME_DIR" ]]; then
+        THEME_NAME=$(basename "$THEME_DIR")
+        echo "Applying XFCE theme: $THEME_NAME..."
+        xfconf-query -c xsettings -p /Net/ThemeName -s "$THEME_NAME" --create -t string
+        xfconf-query -c xfwm4 -p /general/theme -s "$THEME_NAME" --create -t string
+    fi
+fi
+
+# Automatically detect an icon theme if .icons exists in the repo
+if [[ -d "$CLONE_DIR/.icons" ]] && command -v xfconf-query &> /dev/null; then
+    ICON_DIR=$(find "$CLONE_DIR/.icons" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    if [[ -n "$ICON_DIR" ]]; then
+        ICON_NAME=$(basename "$ICON_DIR")
+        echo "Applying XFCE icon theme: $ICON_NAME..."
+        xfconf-query -c xsettings -p /Net/IconThemeName -s "$ICON_NAME" --create -t string
+    fi
+fi
+
 # --- 5.5. Install & Set XFCE Wallpaper ---
 WALLPAPER_SRC="$CLONE_DIR/wallpaper.jpg"
 WALLPAPER_DEST="$HOME/Pictures/wallpaper.jpg"
@@ -98,19 +130,25 @@ if [[ -f "$WALLPAPER_SRC" ]]; then
     cp -f "$WALLPAPER_SRC" "$WALLPAPER_DEST"
 
     if command -v xfconf-query &> /dev/null; then
-        # Update all existing monitor/workspace wallpaper properties
+        # Update all existing monitor/workspace wallpaper properties and set image-style to Zoomed (5)
         PROPS=$(xfconf-query -c xfce4-desktop -l | grep "last-image$" || true)
         if [[ -n "$PROPS" ]]; then
             for prop in $PROPS; do
                 xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER_DEST"
+                style_prop="${prop/last-image/image-style}"
+                xfconf-query -c xfce4-desktop -p "$style_prop" -s 5 --create -t int
             done
         elif command -v xrandr &> /dev/null; then
-            # Fallback for fresh XFCE installs: detect primary monitor and create the property
+            # Fallback for fresh XFCE installs: detect primary monitor and create properties
             MONITOR=$(xrandr --query | grep " connected" | awk '{print $1}' | head -n 1)
             if [[ -n "$MONITOR" ]]; then
                 xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${MONITOR}/workspace0/last-image" --create -t string -s "$WALLPAPER_DEST"
+                xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${MONITOR}/workspace0/image-style" --create -t int -s 5
             fi
         fi
+
+        # Force xfdesktop to reload so the wallpaper appears immediately
+        xfdesktop --reload || true
     fi
 fi
 
@@ -118,5 +156,4 @@ fi
 echo "Cleaning up temporary files..."
 rm -rf "$CLONE_DIR"
 
-
-echo "Setup complete! Log out and back in for all theme and font changes to take effect."
+echo "Setup complete! Log out and back in for all theme, shell, and font changes to take effect"
