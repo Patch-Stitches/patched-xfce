@@ -93,13 +93,8 @@ run_step() {
     fi
 }
 
-#==[1. Patched Arch]
-
+#==[1 / 2. Patched Arch / Deadfish]
 curl -fsSL 'https://raw.githubusercontent.com/Patch-Stitches/Patch-Arch/main/pac.sh' -o /tmp/pac.sh && chmod +x /tmp/pac.sh && /tmp/pac.sh
-
-#==[2. Deadfish Install]
-
-curl -fsSL 'https://raw.githubusercontent.com/Patch-Stitches/deadfish/main/install.sh' -o /tmp/install.sh && chmod +x /tmp/install.sh && /tmp/install.sh
 
 #==[3. Download, Install & Set DepartureMono Nerd Font as Default]
 FONT_INSTALL_LOG="/tmp/font_install.log"
