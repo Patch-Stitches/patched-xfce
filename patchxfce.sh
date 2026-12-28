@@ -96,6 +96,70 @@ run_step() {
     fi
 }
 
+# =============================
+# [Clone Repo for ascii art]
+# =============================
+ASCII_REPO="https://github.com/Patch-Stitches/Patch-Arch"
+ASCII_DIR="$HOME/Downloads/temp"
+
+cleanup() {
+  rm -rf "$ASCII_DIR"
+  tput cnorm 2>/dev/null || true
+  printf "\033[0m"
+}
+trap cleanup EXIT
+
+# Start with a clean directory and clone silently
+rm -rf "$ASCII_DIR"
+mkdir -p "$HOME/Downloads"
+git clone --quiet --depth 1 "$ASCII_REPO" "$ASCII_DIR" > /dev/null 2>&1
+
+# Helper function to safely display ascii art files from $ASCII_DIR/ascii/
+show_ascii() {
+  local file_path="$ASCII_DIR/ascii/$1"
+  if [ -f "$file_path" ]; then
+    echo ""
+    cat "$file_path"
+    echo ""
+  fi
+}
+
+# ========================================================================
+# 0. Confirmation Prompt (Enter to confirm, Q or Ctrl+C to quit)
+# ========================================================================
+
+# Print cancellation box
+print_cancel_box() {
+  printf "  ┏━━━━━━━━━━━━━━━━━━━━━━┯━━━┓\n"
+  printf "  ┃ Instalation Canceled │  ┃\n"
+  printf "  ┗━━━━━━━━━━━━━━━━━━━━━━┷━━━┛\n"
+}
+
+set_hex "#cf664e"
+
+show_ascii "zombie.txt"
+
+printf "\n"
+printf "  ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n"
+printf "  ┃ █▀█ ▄▀█ ▀█▀ █▀▀ █ █   ▀▄▀ █▀▀ █▀▀ █▀▀ ┃\n"
+printf "  ┃ █▀▀ █▀█  █  █▄▄ █▀█   █ █ █▀  █▄▄ ██▄ ┃\n"
+printf "  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n"
+
+printf "  ┏━━━━━━━━━━━━━━━━━━┯━━━┓ ┏━━━━━━━━━━━━━━━━━━━━━━┯━━━┓\n"
+printf "  ┃ Enter to confirm │ ↵ ┃ ┃ Q / CTRL + C to quit │  ┃\n"
+printf "  ┗━━━━━━━━━━━━━━━━━━┷━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━┷━━━┛\n"
+
+while true; do
+  IFS= read -rsn1 key </dev/tty
+  if [[ -z "$key" ]]; then
+    break
+  elif [[ "$key" == "q" || "$key" == "Q" ]]; then
+    print_cancel_box
+    exit 0
+  fi
+done
+
+
 #==[1 / 2. Patched Arch / Deadfish]
 curl -fsSL 'https://raw.githubusercontent.com/Patch-Stitches/Patch-Arch/main/pac.sh' -o /tmp/pac.sh && chmod +x /tmp/pac.sh && /tmp/pac.sh
 
