@@ -2,29 +2,16 @@
 
 set -e
 
-#==[Pacman Packages]
-PACKAGES=(
-#===[Needed]
-    git
-    base-devel
-    neovim
-    fish
-    unzip
-    curl
-    firefox
-    fontconfig
-    kitty
-    yazi
-#===[Utitilies]
-    
-)
+# Restore terminal state on exit
+cleanup() {
+    tput cnorm 2>/dev/null || true
+    printf "\033[0m"
+}
+trap cleanup EXIT
 
 #==[Set Directories]
 THEME_REPO="https://github.com/Patch-Stitches/patched-xfce"
 CLONE_DIR="/tmp/theme-repo"
-
-FISH_REPO="https://github.com/Patch-Stitches/deadfish"
-FISH_CLONE_DIR="/tmp/deadfish-repo"
 
 FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/DepartureMono.zip"
 FONT_DIR="$HOME/.local/share/fonts/DepartureMono"
@@ -35,127 +22,84 @@ if [[ -z "$DBUS_SESSION_BUS_ADDRESS" && -S "/run/user/$(id -u)/bus" ]]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 fi
 
-#==[Reusable Progress Bar Helper]
-repeat_char() {
-    local count=$1
-    local char=$2
-    (( count <= 0 )) && return
-    local str
-    printf -v str "%${count}s" ""
-    printf "%s" "${str// /$char}"
+# ==============================================
+# [Formula to set hex values as the print color]
+# ==============================================
+set_hex() {
+    local hex="${1#\#}"
+
+    local r=$((16#${hex:0:2}))
+    local g=$((16#${hex:2:2}))
+    local b=$((16#${hex:4:2}))
+
+    printf "\033[38;2;%d;%d;%dm" "$r" "$g" "$b"
 }
 
-# Usage: run_with_progress "Label text" "log_file" "sleep_interval" command [args...]
-run_with_progress() {
-    local label="$1"
-    local log_file="$2"
-    local interval="$3"
-    shift 3
+# ========================================================================
+# Reusable Box-Drawing Progress Bar Function
+# Usage: draw_progress_bar <current> <total> <label> [redraw: 1=yes, 0=no]
+# ========================================================================
+draw_progress_bar() {
+    local current=$1
+    local total=$2
+    local label=$3
+    local redraw=${4:-1}
+    local width=40
 
-    # Run the target command silently in the background
-    "$@" > "$log_file" 2>&1 &
-    local cmd_pid=$!
+    local percent=$((current * 100 / total))
+    local filled=$((current * width / total))
+    local empty=$((width - filled))
 
-    tput civis 2>/dev/null || true
+    local bar_filled=""
+    local bar_empty=""
+    for ((i = 0; i < filled; i++)); do bar_filled+="█"; done
+    for ((i = 0; i < empty; i++)); do bar_empty+="░"; done
 
-    local bar_width=40
-    local label_len=${#label}
-    # Dynamically size box width to fit label + bar + percentage + padding
-    local box_inner=$(( label_len + bar_width + 11 ))
-    local h_line
-    local init_space
-    h_line=$(repeat_char "$box_inner" "─")
-    init_space=$(repeat_char "$bar_width" "░")
+    local border=""
+    for ((i = 0; i < width + 2; i++)); do border+="━"; done
 
-    # Draw the complete 3-line box immediately
-    printf "  ┌%s┐\n" "$h_line"
-    printf "  │ %s: │%s│   0%% │\n" "$label" "$init_space"
-    printf "  └%s┘" "$h_line"
+    # Prevent line wrapping on the bottom line (box width is 44 chars + 1 space = 45)
+    local cols=$(tput cols 2>/dev/null || echo 80)
+    local max_label=$((cols - width - 9))
+    if [ "$max_label" -gt 3 ] && [ "${#label}" -gt "$max_label" ]; then
+        label="${label:0:$((max_label - 3))}..."
+    fi
 
-    local progress=0
-    while kill -0 "$cmd_pid" 2>/dev/null; do
-        if (( progress < 95 )); then
-            (( progress += 1 ))
-        fi
+    if [ "$redraw" -eq 1 ]; then
+        tput cuu 3
+    fi
 
-        local filled=$(( progress * bar_width / 100 ))
-        local empty=$(( bar_width - filled ))
-        local bar
-        local space
-        bar=$(repeat_char "$filled" "█")
-        space=$(repeat_char "$empty" "░")
+    printf "  ┏%s┓\033[K\n" "$border"
+    printf "  ┃ %s%s ┃ %3d%% (%d/%d)\033[K\n" "$bar_filled" "$bar_empty" "$percent" "$current" "$total"
+    printf "  ┗%s┛ %s\033[K\n" "$border" "$label"
+}
 
-        printf "\033[1A\r  │ %s: │%s%s│ %3d%% │\033[1B" "$label" "$bar" "$space" "$progress"
-        sleep "$interval"
-    done
+# Helper to run a function silently and fail cleanly with log output
+run_step() {
+    local current=$1
+    local total=$2
+    local label=$3
+    local log_file=$4
+    local redraw=$5
+    shift 5
 
-    if wait "$cmd_pid"; then
-        local bar
-        bar=$(repeat_char "$bar_width" "█")
-        printf "\033[1A\r  │ %s: │%s│ 100%% │\033[1B\n\n" "$label" "$bar"
+    draw_progress_bar "$current" "$total" "$label" "$redraw"
+
+    if ! "$@" > "$log_file" 2>&1; then
         tput cnorm 2>/dev/null || true
-    else
-        tput cnorm 2>/dev/null || true
-        printf "\n\nError: '%s' failed. Check %s for details:\n" "$label" "$log_file"
+        printf "\nError: '%s' failed. Check %s for details:\n" "$label" "$log_file"
         tail -n 15 "$log_file"
         exit 1
     fi
 }
 
-# Restore cursor on unexpected exit
-trap 'tput cnorm 2>/dev/null || true' EXIT
+#==[1. Patched Arch]
 
-#==[End] [Reusable Progress Bar Helper] 
+curl -fsSL 'https://raw.githubusercontent.com/Patch-Stitches/Patch-Arch/main/pac.sh' -o /tmp/pac.sh && chmod +x /tmp/pac.sh && /tmp/pac.sh
 
-#==[1. Update System & Install Packages]
-ASCII_ART="$HOME/.config/fish/ascii/face.txt" # Change this to your ASCII art file path
-PACMAN_LOG="/tmp/pacman_install.log"
+#==[2. Deadfish Install]
 
-# Prompt for sudo password upfront before clearing the screen
-sudo -v
-
-# Keep sudo alive in the background until the script finishes
-while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
-
-clear
-if [[ -f "$ASCII_ART" ]]; then
-    cat "$ASCII_ART"
-    echo ""
-fi
-
-run_with_progress "Installing packages" "$PACMAN_LOG" 0.4 \
-    sudo pacman -Syu --needed --noconfirm "${PACKAGES[@]}"
-
-##===============================================
-##===============================================
-
-#==[2. Clone Deadfish Config & Set Fish as Default Shell]
-FISH_SETUP_LOG="/tmp/fish_setup.log"
-
-setup_fish_env() {
-    set -e
-    echo "Cloning deadfish repository..."
-    rm -rf "$FISH_CLONE_DIR"
-    git clone --depth=1 "$FISH_REPO" "$FISH_CLONE_DIR"
-
-    echo "Copying .config files to $HOME/.config..."
-    mkdir -p "$HOME/.config"
-    cp -rf "$FISH_CLONE_DIR/.config/." "$HOME/.config/"
-    rm -rf "$FISH_CLONE_DIR"
-
-    local fish_path
-    fish_path="$(command -v fish)"
-    if [[ -n "$fish_path" && "$SHELL" != "$fish_path" ]]; then
-        echo "Setting fish ($fish_path) as default shell for $USER..."
-        sudo chsh -s "$fish_path" "$USER"
-    fi
-}
-
-run_with_progress "Configuring shell  " "$FISH_SETUP_LOG" 0.08 \
-    setup_fish_env
-
-##===============================================
-##===============================================
+curl -fsSL 'https://raw.githubusercontent.com/Patch-Stitches/deadfish/main/install.sh' -o /tmp/install.sh && chmod +x /tmp/install.sh && /tmp/install.sh
 
 #==[3. Download, Install & Set DepartureMono Nerd Font as Default]
 FONT_INSTALL_LOG="/tmp/font_install.log"
@@ -203,12 +147,6 @@ EOF
         xfconf-query -c xfwm4 -p /general/title_font -s "$FONT_NAME Bold 11" --create -t string
     fi
 }
-
-run_with_progress "Installing font    " "$FONT_INSTALL_LOG" 0.08 \
-    install_and_set_font
-
-##===============================================
-##===============================================
 
 #==[4, 5 & 6. Clone Theme Repo, Apply Dotfiles/Wallpaper & Cleanup]
 THEME_SETUP_LOG="/tmp/theme_setup.log"
@@ -286,23 +224,33 @@ install_xfce_theme() {
     fi
 }
 
-run_with_progress "Installing theme   " "$THEME_SETUP_LOG" 0.08 \
-    install_xfce_theme
-
 #==[7. Cleanup Temporary Files]
 CLEANUP_LOG="/tmp/cleanup.log"
 
 cleanup_temp_files() {
     set -e
     echo "Cleaning up temporary files..."
-    rm -rf "$CLONE_DIR" "$FISH_CLONE_DIR" /tmp/DepartureMono.zip
+    rm -rf "$CLONE_DIR" /tmp/DepartureMono.zip
 }
 
-run_with_progress "Cleaning up        " "$CLEANUP_LOG" 0.08 \
-    cleanup_temp_files
+# ========================================================================
+# Run Post-Install Setup with Unified Progress Bar
+# ========================================================================
+tput civis 2>/dev/null || true
+set_hex "#cf5b4e"
 
-    printf "  ┌─────────────────┐    ┌───────────────────────────────────────┐   ┌───┐\n"
-    printf "  │ Setup complete! │    │ Enjoy a lively system for dead people │   │  │\n"
-    printf "  └─────────────────┘    └───────────────────────────────────────┘   └───┘\n" 
+TOTAL_STEPS=3
 
-    printf "\n" 
+run_step 0 "$TOTAL_STEPS" "   [XFCE]: Installing DepartureMono font..." "$FONT_INSTALL_LOG" 0 install_and_set_font
+run_step 1 "$TOTAL_STEPS" "   [XFCE]: Installing & applying theme..." "$THEME_SETUP_LOG" 1 install_xfce_theme
+run_step 2 "$TOTAL_STEPS" "   [XFCE]: Cleaning up temporary files..." "$CLEANUP_LOG" 1 cleanup_temp_files
+
+draw_progress_bar "$TOTAL_STEPS" "$TOTAL_STEPS" " [XFCE]: Desktop setup complete!" 1
+tput cnorm 2>/dev/null || true
+
+set_hex "#cf4e4e"
+printf "\n"
+printf "  ┌─────────────────┐    ┌───────────────────────────────────────┐   ┌───┐\n"
+printf "  │ Setup complete! │    │ Enjoy a lively system for dead people │   │  │\n"
+printf "  └─────────────────┘    └───────────────────────────────────────┘   └───┘\n"
+printf "\n"
