@@ -10,6 +10,9 @@ cleanup() {
 trap cleanup EXIT
 
 #==[Set Directories]
+LOG_DIR="/tmp/patchxfcelog"
+mkdir -p "$LOG_DIR"
+
 THEME_REPO="https://github.com/Patch-Stitches/patched-xfce"
 CLONE_DIR="/tmp/theme-repo"
 
@@ -97,7 +100,7 @@ run_step() {
 curl -fsSL 'https://raw.githubusercontent.com/Patch-Stitches/Patch-Arch/main/pac.sh' -o /tmp/pac.sh && chmod +x /tmp/pac.sh && /tmp/pac.sh
 
 #==[3. Download, Install & Set DepartureMono Nerd Font as Default]
-FONT_INSTALL_LOG="/tmp/font_install.log"
+FONT_INSTALL_LOG="$LOG_DIR/font_install.log"
 
 install_and_set_font() {
     set -e
@@ -144,7 +147,7 @@ EOF
 }
 
 #==[4, 5 & 6. Clone Theme Repo, Apply Dotfiles/Wallpaper & Cleanup]
-THEME_SETUP_LOG="/tmp/theme_setup.log"
+THEME_SETUP_LOG="$LOG_DIR/theme_setup.log"
 
 install_xfce_theme() {
     set -e
@@ -220,7 +223,7 @@ install_xfce_theme() {
 }
 
 #==[7. Cleanup Temporary Files]
-CLEANUP_LOG="/tmp/cleanup.log"
+CLEANUP_LOG="$LOG_DIR/cleanup.log"
 
 cleanup_temp_files() {
     set -e
